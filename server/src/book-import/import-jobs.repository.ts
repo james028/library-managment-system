@@ -1,0 +1,79 @@
+import { Injectable } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service.js';
+import { ImportJob, ImportJobRow } from './dto/import-jobs.dto.js';
+
+@Injectable()
+export class ImportJobsRepository {
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  async createImportJob(params: {
+    createdBy: string;
+    fileName: string | undefined;
+  }): Promise<ImportJob> {
+    const result = await this.databaseService.query<ImportJobRow>(
+      `
+        INSERT INTO import_jobs (
+          created_by,
+          status,
+          total_rows,
+          processed_rows,
+          created_rows,
+          updated_rows,
+          failed_rows,
+          current_step,
+          file_name
+        )
+        VALUES (
+          $1,
+          'queued',
+          0,
+          0,
+          0,
+          0,
+          0,
+          'Waiting for processing',
+          $2
+        )
+        RETURNING
+          id,
+          created_by,
+          status,
+          total_rows,
+          processed_rows,
+          created_rows,
+          updated_rows,
+          failed_rows,
+          current_step,
+          file_name,
+          started_at,
+          finished_at,
+          created_at,
+          updated_at;
+      `,
+      [params.createdBy, params.fileName],
+    );
+
+    const row = result.rows[0];
+
+    return this.mapRowToImportJob(row);
+  }
+
+  private mapRowToImportJob(row: ImportJobRow): ImportJob {
+    return {
+      id: row.id,
+      createdBy: row.created_by,
+      status: row.status,
+      totalRows: row.total_rows,
+      processedRows: row.processed_rows,
+      createdRows: row.created_rows,
+      updatedRows: row.updated_rows,
+      failedRows: row.failed_rows,
+      currentStep: row.current_step,
+      fileName: row.file_name,
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+}

@@ -1,5 +1,3 @@
-// Rozszerzony rekord z tytułem książki, doklejonym przez JOIN — przyda się w widokach,
-// gdzie chcesz pokazać listę egzemplarzy bez osobnego zapytania o tytuł.
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { CreateBookCopyDto } from './dto/create-book-copy.dto.js';
