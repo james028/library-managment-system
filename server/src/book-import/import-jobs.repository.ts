@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
-import { ImportJob, ImportJobRow } from './dto/import-jobs.dto.js';
+import { ImportJob, ImportJobRow } from './interfaces/import-jobs.dto.js';
 
 @Injectable()
 export class ImportJobsRepository {
@@ -56,6 +56,105 @@ export class ImportJobsRepository {
     const row = result.rows[0];
 
     return this.mapRowToImportJob(row);
+  }
+
+  //narazie nie uzywac bo inne podejscie do zmiany statusów
+  async startImportJob(params: {
+    jobId: string;
+    totalRows: number;
+  }): Promise<void> {
+    await this.databaseService.query(
+      `
+      UPDATE import_jobs
+      SET
+        status = 'processing',
+        total_rows = $2,
+        processed_rows = 0,
+        current_step = 'Validating and importing rows',
+        started_at = now(),
+        updated_at = now()
+      WHERE id = $1;
+    `,
+      [
+        params.jobId,
+        params.totalRows,
+      ],
+    );
+  }
+
+  async updateProgress(params: {
+    jobId: string;
+    processedRows: number;
+    createdRows: number;
+    updatedRows: number;
+    failedRows: number;
+    currentStep: string;
+  }): Promise<void> {
+    // const progress = this.calculateProgress(
+    //   params.processedRows,
+    //   // Musisz mieć totalRows — najlepiej pobrać job wcześniej
+    //   // albo przekazać totalRows do metody.
+    // );
+
+    //let progress = 2;
+    //dorobić kolumne progress, ktora bedzie przelicznikiem
+
+    await this.databaseService.query(
+      `
+      UPDATE import_jobs
+      SET
+        processed_rows = $2,
+        created_rows = $3,
+        updated_rows = $4,
+        failed_rows = $5,
+        current_step = $6,
+        updated_at = now()
+      WHERE id = $1;
+    `,
+      [
+        params.jobId,
+        params.processedRows,
+        params.createdRows,
+        params.updatedRows,
+        params.failedRows,
+        params.currentStep,
+        //progress,
+      ],
+    );
+  }
+
+  async completeImportJob(params: {
+    jobId: string;
+    processedRows: number;
+    createdRows: number;
+    updatedRows: number;
+    failedRows: number;
+  }): Promise<void> {
+
+    //progress = 100
+    //jesli dodam kolumne progress to tutaj na sztywno 100
+    await this.databaseService.query(
+      `
+      UPDATE import_jobs
+      SET
+        status = 'completed',
+        processed_rows = $2,
+        created_rows = $3,
+        updated_rows = $4,
+        failed_rows = $5,
+        current_step = 'Completed',
+        finished_at = now(),
+        updated_at = now()
+      WHERE id = $1;
+    `,
+      [
+        params.jobId,
+        params.processedRows,
+        params.createdRows,
+        params.updatedRows,
+        params.failedRows,
+      ],
+    );
   }
 
   private mapRowToImportJob(row: ImportJobRow): ImportJob {

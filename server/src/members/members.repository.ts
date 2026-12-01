@@ -3,8 +3,13 @@ import { DatabaseService } from '../database/database.service.js';
 import { QueryMemberDto } from './dto/query-member.dto.js';
 import { PaginatedMembers } from './interfaces/paginated-members.interface.dto.js';
 import { SqlQueryBuilder } from '../database/query-builder/sql-query-builder.js';
-import { Member, MemberDetails } from './interfaces/members.interface.dto.js';
-import { EXISTS_SQL, MEMBER_SORT_COLUMNS } from './members.query.config.js';
+import {
+  CreateMemberInput,
+  Member,
+  MemberDetails,
+  User
+} from './interfaces/members.interface.dto.js';
+import { EXISTS_SQL } from './members.query.config.js';
 import { createHash } from 'node:crypto';
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -47,8 +52,8 @@ export class MembersRepository {
         FROM members m
                  INNER JOIN users u ON u.id = m.user_id
             ${whereSql}
-        
-            ${paginationSql}
+
+                ${paginationSql}
     `;
 
     // poprawić sortowanie
@@ -98,7 +103,9 @@ export class MembersRepository {
     return result.rows[0] ?? null;
   }
 
-  async createMemberWithInvitation(member: any) {
+  async createMemberWithInvitation(
+    member: CreateMemberInput,
+  ): Promise<Omit<User, "password_hash">> {
     const client = await this.databaseService.getClient();
 
     try {
@@ -152,10 +159,8 @@ export class MembersRepository {
     }
   }
 
-  async findMemberByCardNumber(
-    cardNumber: string, //poprawic any
-  ): Promise<any | null> {
-    const result = await this.databaseService.query(
+  async findMemberByCardNumber(cardNumber: string): Promise<Member | null> {
+    const result = await this.databaseService.query<Member>(
       `
         SELECT id,
                user_id,
@@ -260,7 +265,9 @@ export class MembersRepository {
     };
   }
 
-  private sanitizeUser<T extends { password_hash: string }>(user: T): Omit<T, 'password_hash'> {
+  private sanitizeUser<T extends { password_hash: string }>(
+    user: T,
+  ): Omit<T, 'password_hash'> {
     const { password_hash, ...safeUser } = user;
     return safeUser;
   }

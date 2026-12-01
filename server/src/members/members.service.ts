@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { MembersRepository } from './members.repository.js';
@@ -12,36 +13,26 @@ import {
   MEMBER_IMPORT_ALLOWED_MIME_TYPES,
   MEMBER_IMPORT_MAX_FILE_SIZE,
 } from './dto/members-import.constants.dto.js';
-import { parse } from 'csv-parse';
 import { UsersRepository } from '../users/users.repository.js';
+import { mapCsvRow } from '../common/csv/csv-row-mapper.js';
+import {
+  CsvParserService,
+  CsvRecord,
+} from '../common/csv/csv-parser.service.js';
+import {
+  MemberImportResult,
+  MemberImportRow,
+  User,
+} from './interfaces/members.interface.dto.js';
 
 const MIN_SEARCH_LENGTH = 2;
-
-interface MemberImportRow {
-  firstName: string;
-  lastName: string;
-  email: string;
-  cardNumber: string;
-  status: string;
-}
-
-interface MemberImportError {
-  row: number;
-  email?: string;
-  message: string;
-}
-
-export interface MemberImportResult {
-  imported: number;
-  failed: number;
-  errors: MemberImportError[];
-}
 
 @Injectable()
 export class MembersService {
   constructor(
     private readonly membersRepository: MembersRepository,
     private readonly usersRepository: UsersRepository,
+    private readonly csvParserService: CsvParserService,
   ) {}
 
   async getMembers(query: QueryMemberDto): Promise<PaginatedMembers> {
@@ -53,12 +44,12 @@ export class MembersService {
   async createMemberManually(
     currentUser: CurrentUserPayload,
     dto: CreateMemberDto,
-  ): Promise<any> {
-    // if (currentUser.role !== 'ADMIN') {
-    //   throw new ForbiddenException(
-    //     'Only administrators can create library members',
-    //   );
-    // }
+  ): Promise<Omit<User, 'password_hash'>> {
+    if (['ADMIN', 'LIBRARIAN'].includes(currentUser.role)) {
+      throw new ForbiddenException(
+        'Only administrators or librarian can create library members',
+      );
+    }
 
     const email = dto.email.trim().toLowerCase();
     const cardNumber = dto.cardNumber.trim().toUpperCase();
@@ -87,24 +78,36 @@ export class MembersService {
   }
 
   async importFromCsv(
-    userId: string,
     file: Express.Multer.File | undefined,
   ): Promise<MemberImportResult> {
     if (!file) {
       throw new BadRequestException('CSV file is required');
     }
 
-    if (!MEMBER_IMPORT_ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    if (!MEMBER_IMPORT_ALLOWED_MIME_TYPES.includes(file?.mimetype)) {
       throw new BadRequestException('Only CSV files are allowed');
     }
 
-    if (file.size > MEMBER_IMPORT_MAX_FILE_SIZE) {
+    if (file?.size > MEMBER_IMPORT_MAX_FILE_SIZE) {
       throw new BadRequestException('CSV file is too large');
     }
 
-    const rows = await this.parseCsv(file.buffer.toString('utf-8'));
+    const records = await this.csvParserService.parseCsv(
+      file?.buffer.toString('utf-8'),
+    );
 
-    if (!rows.length) {
+    const convertRows = (records: CsvRecord[]): MemberImportRow[] => {
+      return mapCsvRow(records, (record) => ({
+        firstName: record.firstName ?? '',
+        lastName: record.lastName ?? '',
+        email: record.email ?? '',
+        cardNumber: record.cardNumber ?? '',
+        status: record.status ?? '',
+      }));
+    };
+    const parsedCsvRows = convertRows(records);
+
+    if (!convertRows.length) {
       throw new BadRequestException('CSV file is empty');
     }
 
@@ -114,7 +117,7 @@ export class MembersService {
       errors: [],
     };
 
-    for (const [index, row] of rows.entries()) {
+    for (const [index, row] of parsedCsvRows.entries()) {
       const rowNumber = index + 2; // +1 header, +1 because arrays start at 0
 
       try {
@@ -133,29 +136,7 @@ export class MembersService {
         });
       }
     }
-
-    console.log(result);
     return result;
-  }
-
-  private async parseCsv(content: string): Promise<MemberImportRow[]> {
-    return new Promise((resolve, reject) => {
-      parse(
-        content,
-        {
-          columns: true,
-          skip_empty_lines: true,
-          trim: true,
-        },
-        (error, records: MemberImportRow[]) => {
-          if (error) {
-            reject(new BadRequestException('Invalid CSV file'));
-            return;
-          }
-          resolve(records);
-        },
-      );
-    });
   }
 
   private validateRow(row: MemberImportRow): MemberImportRow {

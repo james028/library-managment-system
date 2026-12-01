@@ -1,4 +1,3 @@
-// get-settings-query.dto.ts
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsOptional, IsString, MaxLength,

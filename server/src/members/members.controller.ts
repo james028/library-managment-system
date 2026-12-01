@@ -5,10 +5,11 @@ import {
   Post,
   Query,
   UploadedFile,
-  UseGuards, UseInterceptors,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
-import { MemberImportResult, MembersService } from './members.service.js';
+import { MembersService } from './members.service.js';
 import { PaginatedMembers } from './interfaces/paginated-members.interface.dto.js';
 import { CreateMemberDto } from './dto/create-member.dto.js';
 import type { CurrentUserPayload } from '../common/decorators/current-user.decorator.js';
@@ -22,6 +23,7 @@ import {
   MEMBER_IMPORT_FILE_FIELD,
   MEMBER_IMPORT_MAX_FILE_SIZE,
 } from './dto/members-import.constants.dto.js';
+import { MemberImportResult } from './interfaces/members.interface.dto.js';
 
 @Controller('members')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -42,9 +44,17 @@ export class MembersController {
     enum: ['ACTIVE', 'BLOCKED'],
   })
   @ApiQuery({ name: 'createdFrom', required: false, type: Date })
-  @ApiQuery({ name: 'createdTo', required: false, type: Date })
+  @ApiQuery({
+    name: 'createdTo',
+    required: false,
+    type: Date,
+  })
   @ApiQuery({ name: 'hasActiveLoans', required: false, type: Boolean })
-  @ApiQuery({ name: 'hasOverdueLoans', required: false, type: Boolean })
+  @ApiQuery({
+    name: 'hasOverdueLoans',
+    required: false,
+    type: Boolean,
+  })
   @ApiQuery({
     name: 'hasUnpaidFines',
     required: false,
@@ -73,7 +83,6 @@ export class MembersController {
     return this.membersService.createMemberManually(user, dto);
   }
 
-
   @Post('import')
   @UseInterceptors(
     FileInterceptor(MEMBER_IMPORT_FILE_FIELD, {
@@ -81,13 +90,12 @@ export class MembersController {
         fileSize: MEMBER_IMPORT_MAX_FILE_SIZE,
       },
       fileFilter: (_req, file, callback) => {
-        const isValid =
-          MEMBER_IMPORT_ALLOWED_MIME_TYPES.includes(file.mimetype);
+        const isValid = MEMBER_IMPORT_ALLOWED_MIME_TYPES.includes(
+          file.mimetype,
+        );
 
         callback(
-          isValid
-            ? null
-            : new Error('Only CSV files are allowed'),
+          isValid ? null : new Error('Only CSV files are allowed'),
           isValid,
         );
       },
@@ -97,6 +105,6 @@ export class MembersController {
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: CurrentUserPayload,
   ): Promise<MemberImportResult> {
-    return this.membersService.importFromCsv(user.userId, file);
+    return this.membersService.importFromCsv(file);
   }
 }

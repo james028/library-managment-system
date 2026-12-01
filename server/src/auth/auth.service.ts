@@ -16,7 +16,6 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    console.log(dto, "dto w register");
     const existing = await this.usersRepository.findByEmail(dto.email);
     if (existing) {
       // Rzucamy to świadomie tutaj, zamiast czekać na kod 23505 z pg —

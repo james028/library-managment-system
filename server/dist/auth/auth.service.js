@@ -20,7 +20,6 @@ let AuthService = class AuthService {
         this.jwtService = jwtService;
     }
     async register(dto) {
-        console.log(dto, "dto w register");
         const existing = await this.usersRepository.findByEmail(dto.email);
         if (existing) {
             throw new ConflictException('Użytkownik z tym adresem email już istnieje');

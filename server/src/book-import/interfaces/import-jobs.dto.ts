@@ -44,16 +44,17 @@ export interface CreateImportJobParams {
   file: Express.Multer.File | undefined,
 }
 
-export interface ImportParams {
-  createdBy: string;
-  fileName: string;
-}
-
 export interface BookCsvRow {
   title: string;
   author: string;
   isbn: string;
   publishedYear: string;
-  genre: string;
-  totalCopies: string;
 }
+
+export interface ProcessImportJobCommand {
+  jobId: string;
+  file: Buffer;
+}
+
+export type CsvRecord = Record<string, string>;
+export type CsvUpload = Express.Multer.File & { buffer: Buffer };

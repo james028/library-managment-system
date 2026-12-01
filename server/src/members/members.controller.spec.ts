@@ -87,7 +87,7 @@ describe('MembersController', () => {
   });
 
   describe('createNewMember', () => {
-    it('should call service with user and dto', async () => {
+    it('should call service with user and interfaces', async () => {
       // Arrange
       const dto = {
         firstName: 'Jan',
