@@ -52,7 +52,7 @@ export class BookImportController {
     }),
   )
   importBooks(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: Express.Multer.File | undefined,
     @CurrentUser() user: CurrentUserPayload,
   ): Promise<{
     jobId: string;

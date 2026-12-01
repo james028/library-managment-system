@@ -4,10 +4,21 @@ import { BookImportService } from './book-import.service.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { BookImportRepository } from './book-import.repository.js';
 import { ImportJobsRepository } from './import-jobs.repository.js';
+import { CsvModule } from '../common/csv/csv.module.js';
+import { BookImportProcessor } from './book-import.processor.js';
+import { BookValidationService } from './book-validation.service.js';
+import { ImportJobErrorRepository } from './import-job-error.repository.js';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, CsvModule],
   controllers: [BookImportController],
-  providers: [BookImportService, BookImportRepository, ImportJobsRepository]
+  providers: [
+    BookImportService,
+    BookImportRepository,
+    ImportJobsRepository,
+    BookImportProcessor,
+    BookValidationService,
+    ImportJobErrorRepository
+  ],
 })
 export class BookImportModule {}

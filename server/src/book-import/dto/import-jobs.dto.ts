@@ -48,3 +48,12 @@ export interface ImportParams {
   createdBy: string;
   fileName: string;
 }
+
+export interface BookCsvRow {
+  title: string;
+  author: string;
+  isbn: string;
+  publishedYear: string;
+  genre: string;
+  totalCopies: string;
+}
