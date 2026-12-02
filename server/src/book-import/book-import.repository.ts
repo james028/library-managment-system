@@ -11,9 +11,7 @@ export interface SaveBooksResult {
 export class BookImportRepository {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  async saveBooksBatch(
-    rows: BookCsvRow[],
-  ): Promise<SaveBooksResult> {
+  async saveBooksBatch(rows: BookCsvRow[]): Promise<SaveBooksResult> {
     if (rows.length === 0) {
       return {
         createdRows: 0,
@@ -25,47 +23,48 @@ export class BookImportRepository {
     const placeholders: string[] = [];
 
     rows.forEach((row, index) => {
-      const offset = index * 4;
+      const offset = index * 5;
 
       placeholders.push(
-        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`,
+        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`,
       );
+
+      console.log(placeholders, "place", row);
 
       values.push(
         row.title,
         row.author,
         row.isbn,
-        Number(row.publishedYear)
+        Number(row.publishedYear),
+        row.description,
       );
     });
 
     const result = await this.databaseService.query<{ created: boolean }>(
       `
-        INSERT INTO books (
-          title,
-          author,
-          isbn,
-          published_year
+        INSERT INTO books (title,
+                           author,
+                           isbn,
+                           published_year,
+                           description
         )
         VALUES
-          ${placeholders.join(', ')}
+        ${placeholders.join(', ')}
 
         ON CONFLICT (isbn)
         DO UPDATE SET
-          title = EXCLUDED.title,
-          author = EXCLUDED.author,
-          published_year = EXCLUDED.published_year,
-          updated_at = now()
-
+        title = EXCLUDED.title,
+        author = EXCLUDED.author,
+        published_year = EXCLUDED.published_year,
+        description = EXCLUDED.description,
+        updated_at = now()
         RETURNING
-          (xmax = 0) AS created;
-      `,
+        (xmax = 0) AS created;
+    `,
       values,
     );
 
-    const createdRows = result.rows.filter(
-      (row) => row.created,
-    ).length;
+    const createdRows = result.rows.filter((row) => row.created).length;
 
     return {
       createdRows,

@@ -204,6 +204,7 @@ export class BookImportProcessor {
       author: record.author ?? '',
       isbn: normalizeIsbn(record.isbn) ?? '',
       publishedYear: record.published_year ?? '',
+      description: record.description ?? '',
     };
   }
 }

@@ -49,6 +49,7 @@ export interface BookCsvRow {
   author: string;
   isbn: string;
   publishedYear: string;
+  description: string;
 }
 
 export interface ProcessImportJobCommand {

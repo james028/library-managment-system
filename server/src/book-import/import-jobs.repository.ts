@@ -176,6 +176,93 @@ export class ImportJobsRepository {
     );
   }
 
+  async findImportJobById(
+    jobId: string,
+  ): Promise<any | null> {
+    const result = await this.databaseService.query(
+      `
+      SELECT
+        id,
+        status,
+        file_name,
+        total_rows,
+        processed_rows,
+        created_rows,
+        updated_rows,
+        failed_rows,
+        progress,
+        current_step,
+        started_at,
+        finished_at,
+        error_message
+      FROM import_jobs
+      WHERE id = $1;
+    `,
+      [jobId],
+    );
+
+    return result.rows[0] ?? null;
+  }
+
+  // async getImportJobById(jobId: string): Promise<ImportJobResponseDto> {
+  //   const importJob = await this.importJobsRepository.findImportJobById(jobId);
+  //
+  //   if (!importJob) {
+  //     throw new NotFoundException(`Import job ${jobId} not found`);
+  //   }
+  //
+  //   return this.toImportJobResponse(importJob);
+  // }
+  //
+  // private toImportJobResponse(
+  //   importJob: ImportJobRow,
+  // ): ImportJobResponseDto {
+  //   return {
+  //     id: importJob.id,
+  //     status: importJob.status,
+  //     fileName: importJob.file_name,
+  //     totalRows: importJob.total_rows,
+  //     processedRows: importJob.processed_rows,
+  //     createdRows: importJob.created_rows,
+  //     updatedRows: importJob.updated_rows,
+  //     failedRows: importJob.failed_rows,
+  //     progress: importJob.progress,
+  //     currentStep: importJob.current_step,
+  //     startedAt: importJob.started_at,
+  //     finishedAt: importJob.finished_at,
+  //     errorMessage: importJob.error_message,
+  //   };
+  // }
+
+
+//   export class ImportJobResponseDto {
+//   id: string;
+//
+//   status: ImportJobStatus;
+//
+//   fileName: string;
+//
+//   totalRows: number;
+//
+//   processedRows: number;
+//
+//   createdRows: number;
+//
+//   updatedRows: number;
+//
+//   failedRows: number;
+//
+//   progress: number;
+//
+//   currentStep: string;
+//
+//   startedAt: Date;
+//
+//   finishedAt: Date | null;
+//
+//   errorMessage: string | null;
+// }
+
   private mapRowToImportJob(row: ImportJobRow): ImportJob {
     return {
       id: row.id,
