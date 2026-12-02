@@ -157,6 +157,25 @@ export class ImportJobsRepository {
     );
   }
 
+  async failImportJob(params: {
+    jobId: string;
+    message: string;
+  }): Promise<void> {
+    await this.databaseService.query(
+      `
+      UPDATE import_jobs
+      SET
+        status = 'failed',
+        current_step = 'Failed',
+        error_message = $2,
+        finished_at = now(),
+        updated_at = now()
+      WHERE id = $1;
+    `,
+      [params.jobId, params.message],
+    );
+  }
+
   private mapRowToImportJob(row: ImportJobRow): ImportJob {
     return {
       id: row.id,

@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable
+} from '@nestjs/common';
 import { CsvParserService } from '../common/csv/csv-parser.service.js';
 import {
   BookCsvRow,
@@ -10,98 +14,119 @@ import { Readable } from 'stream';
 import { BookValidationService } from './book-validation.service.js';
 import { ImportJobErrorRepository } from './import-job-error.repository.js';
 import { BookImportRepository } from './book-import.repository.js';
-
-const BATCH_SIZE = 200;
-//const BATCH_SIZE2 = 2;
+import {
+  bookImportConfig,
+  type BookImportConfigType,
+} from './book-import.config.js';
+import { CsvError } from 'csv-parse';
 
 @Injectable()
 export class BookImportProcessor {
+  private readonly batchSize: number;
+
   constructor(
+    @Inject(bookImportConfig.KEY)
+    private readonly bookConfig: BookImportConfigType,
     private readonly csvParserService: CsvParserService,
     private readonly importJobRepository: ImportJobsRepository,
     private readonly bookValidationService: BookValidationService,
     private readonly importJobErrorRepository: ImportJobErrorRepository,
     private readonly bookImportRepository: BookImportRepository,
-  ) {}
+  ) {
+    this.batchSize = this.bookConfig.batchSize;
+  }
 
   async processImportJob(command: ProcessImportJobCommand): Promise<void> {
-    const csvStream = Readable.from(command.file);
-    const records = this.csvParserService.parseCsvStream(csvStream);
+    const seenIsbns = new Map<string, number>();
 
-    let rowNumber = 0;
+    try {
+      const csvStream = Readable.from(command.file);
+      const records = this.csvParserService.parseCsvStream(csvStream);
 
-    let processedRows = 0;
-    let createdRows = 0;
-    let updatedRows = 0;
-    let failedRows = 0;
+      let rowNumber = 0;
 
-    let batch: {
-      row: BookCsvRow;
-      rowNumber: number;
-    }[] = [];
+      let processedRows = 0;
+      let createdRows = 0;
+      let updatedRows = 0;
+      let failedRows = 0;
 
-    for await (const record of records) {
-      rowNumber += 1;
+      let batch: {
+        row: BookCsvRow;
+        rowNumber: number;
+      }[] = [];
 
-      const row = this.mapBookCsvRow(record);
+      for await (const record of records) {
+        rowNumber += 1;
 
-      batch.push({
-        row,
-        rowNumber,
-      });
+        const row = this.mapBookCsvRow(record);
 
-      if (batch.length === BATCH_SIZE) {
+        batch.push({
+          row,
+          rowNumber,
+        });
+
+        if (batch.length === this.batchSize) {
+          const result = await this.processBatch({
+            jobId: command.jobId,
+            batch,
+          });
+
+          processedRows += batch.length;
+          createdRows += result.createdRows;
+          updatedRows += result.updatedRows;
+          failedRows += result.failedRows;
+
+          await this.importJobRepository.updateProgress({
+            jobId: command.jobId,
+            processedRows,
+            createdRows,
+            updatedRows,
+            failedRows,
+            currentStep: 'Importing books',
+          });
+          //await new Promise((resolve) => setTimeout(resolve, 1000));
+
+          batch = [];
+        }
+      }
+
+      if (batch.length > 0) {
         const result = await this.processBatch({
           jobId: command.jobId,
           batch,
+          seenIsbns,
         });
 
         processedRows += batch.length;
         createdRows += result.createdRows;
         updatedRows += result.updatedRows;
         failedRows += result.failedRows;
-
-        await this.importJobRepository.updateProgress({
-          jobId: command.jobId,
-          processedRows,
-          createdRows,
-          updatedRows,
-          failedRows,
-          currentStep: 'Importing books',
-        });
-        //await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        batch = [];
       }
-    }
 
-    if (batch.length > 0) {
-      const result = await this.processBatch({
+      await this.importJobRepository.completeImportJob({
         jobId: command.jobId,
-        batch,
+        processedRows,
+        createdRows,
+        updatedRows,
+        failedRows,
+      });
+    } catch (error) {
+      await this.importJobRepository.failImportJob({
+        jobId: command.jobId,
+        message: error instanceof Error ? error.message : 'Unknown error',
       });
 
-      processedRows += batch.length;
-      createdRows += result.createdRows;
-      updatedRows += result.updatedRows;
-      failedRows += result.failedRows;
+      if (error instanceof CsvError) {
+        throw new BadRequestException(`Invalid CSV file: ${error.message}`);
+      }
+      throw error;
     }
-
-    await this.importJobRepository.completeImportJob({
-      jobId: command.jobId,
-      processedRows,
-      createdRows,
-      updatedRows,
-      failedRows,
-    });
   }
 
   private async processBatch(params: {
     jobId: string;
-    batch: {
-      row: BookCsvRow;
-      rowNumber: number;
-    }[];
+    batch: { row: BookCsvRow; rowNumber: number }[];
+    seenIsbns?: Map<string, number>;
   }): Promise<{
     createdRows: number;
     updatedRows: number;
@@ -119,9 +144,25 @@ export class BookImportProcessor {
 
     params.batch.forEach((item) => {
       const validation = this.bookValidationService.validateRow(item.row);
+      const errors = [...validation.errors];
 
       if (validation.isValid) {
-        validRows.push(item.row);
+        const firstRow = params.seenIsbns?.get(item.row.isbn);
+
+        if (firstRow !== undefined) {
+          errors.push({
+            field: 'isbn',
+            message: `Duplicate ISBN in file (first seen in row ${firstRow})`,
+          });
+          invalidRows.push({
+            row: item.row,
+            rowNumber: item.rowNumber,
+            errors,
+          });
+        } else {
+          params.seenIsbns?.set(item.row.isbn, item.rowNumber);
+          validRows.push(item.row);
+        }
       } else {
         invalidRows.push({
           row: item.row,
@@ -154,10 +195,14 @@ export class BookImportProcessor {
   }
 
   private mapBookCsvRow(record: CsvRecord): BookCsvRow {
+    const normalizeIsbn = (value: string): string => {
+      return value.replace(/[\s-]/g, '');
+    };
+
     return {
       title: record.title ?? '',
       author: record.author ?? '',
-      isbn: record.isbn ?? '',
+      isbn: normalizeIsbn(record.isbn) ?? '',
       publishedYear: record.published_year ?? '',
     };
   }

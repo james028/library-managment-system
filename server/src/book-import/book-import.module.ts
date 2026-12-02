@@ -8,9 +8,11 @@ import { CsvModule } from '../common/csv/csv.module.js';
 import { BookImportProcessor } from './book-import.processor.js';
 import { BookValidationService } from './book-validation.service.js';
 import { ImportJobErrorRepository } from './import-job-error.repository.js';
+import { bookImportConfig } from './book-import.config.js';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
-  imports: [AuthModule, CsvModule],
+  imports: [AuthModule, CsvModule, ConfigModule.forFeature(bookImportConfig)],
   controllers: [BookImportController],
   providers: [
     BookImportService,
@@ -18,7 +20,7 @@ import { ImportJobErrorRepository } from './import-job-error.repository.js';
     ImportJobsRepository,
     BookImportProcessor,
     BookValidationService,
-    ImportJobErrorRepository
+    ImportJobErrorRepository,
   ],
 })
 export class BookImportModule {}
