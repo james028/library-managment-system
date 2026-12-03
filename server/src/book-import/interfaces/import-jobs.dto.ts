@@ -16,11 +16,7 @@ export interface ImportJob {
 }
 
 export type ImportJobStatus =
-  | 'queued'
-  | 'processing'
-  | 'completed'
-  | 'failed'
-  | 'cancelled';
+  'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
 
 export interface ImportJobRow {
   id: string;
@@ -37,11 +33,12 @@ export interface ImportJobRow {
   finished_at: Date | null;
   created_at: Date;
   updated_at: Date;
+  error_message: string;
 }
 
 export interface CreateImportJobParams {
   createdBy: string;
-  file: Express.Multer.File | undefined,
+  file: Express.Multer.File | undefined;
 }
 
 export interface BookCsvRow {
@@ -59,3 +56,29 @@ export interface ProcessImportJobCommand {
 
 export type CsvRecord = Record<string, string>;
 export type CsvUpload = Express.Multer.File & { buffer: Buffer };
+
+export class ImportJobResponseDto {
+  id: string;
+  status: ImportJobStatus;
+  fileName: string;
+  totalRows: number;
+  processedRows: number;
+  createdRows: number;
+  updatedRows: number;
+  failedRows: number;
+  // progress: number;
+  currentStep: string;
+  startedAt: Date;
+  finishedAt: Date | null;
+  errorMessage: string | null;
+}
+
+export class ImportJobErrorDto {
+  id: string;
+  jobId: string;
+  rowNumber: number;
+  field: string;
+  message: string;
+  rawRow: string;
+  createdAt: Date;
+}

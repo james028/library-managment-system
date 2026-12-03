@@ -111,7 +111,6 @@ export class MembersRepository {
     try {
       await client.query('BEGIN');
 
-      console.log(member, 'member');
       const { firstName, lastName, email, cardNumber } = member;
 
       const temporaryPassword = randomBytes(32).toString('hex');

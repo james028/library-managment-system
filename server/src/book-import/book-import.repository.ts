@@ -29,8 +29,6 @@ export class BookImportRepository {
         `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`,
       );
 
-      console.log(placeholders, "place", row);
-
       values.push(
         row.title,
         row.author,
@@ -46,8 +44,7 @@ export class BookImportRepository {
                            author,
                            isbn,
                            published_year,
-                           description
-        )
+                           description)
         VALUES
         ${placeholders.join(', ')}
 

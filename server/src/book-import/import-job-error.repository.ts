@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { BookCsvRow } from './interfaces/import-jobs.dto.js';
+import { BookCsvRow, ImportJobErrorDto } from './interfaces/import-jobs.dto.js';
 import { DatabaseService } from '../database/database.service.js';
+import { ImportJobErrorsQueryDto } from './dto/import-jobs.dto.js';
 
 export interface SaveImportJobErrorParams {
   jobId: string;
@@ -14,9 +15,7 @@ export interface SaveImportJobErrorParams {
 export class ImportJobErrorRepository {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  async saveErrors(
-    errors: SaveImportJobErrorParams[],
-  ): Promise<void> {
+  async saveErrors(errors: SaveImportJobErrorParams[]): Promise<void> {
     if (errors.length === 0) {
       return;
     }
@@ -52,5 +51,38 @@ export class ImportJobErrorRepository {
     `,
       values,
     );
+  }
+
+  async findImportJobErrorsByJobId(
+    jobId: string,
+    query: ImportJobErrorsQueryDto,
+  ): Promise<ImportJobErrorDto[]> {
+    const { limit, offset } = query;
+    const result = await this.databaseService.query<ImportJobErrorDto>(
+      `
+        SELECT id,
+               job_id     AS "jobId",
+               row_number AS "rowNumber",
+               field,
+               message,
+               raw_row    AS "rawRow",
+               created_at AS "createdAt"
+        FROM import_job_errors
+        WHERE job_id = $1
+        ORDER BY row_number ASC
+        LIMIT $2 OFFSET $3;
+    `,
+      [jobId, limit, offset],
+    );
+
+    return result.rows.map((row) => ({
+      id: row.id,
+      jobId: row.jobId,
+      rowNumber: row.rowNumber,
+      field: row.field,
+      message: row.message,
+      rawRow: row.rawRow,
+      createdAt: row.createdAt,
+    }));
   }
 }

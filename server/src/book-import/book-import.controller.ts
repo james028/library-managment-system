@@ -1,7 +1,11 @@
 import {
   BadRequestException,
   Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -22,6 +26,11 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guards.js';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ImportJobErrorDto,
+  ImportJobResponseDto,
+} from './interfaces/import-jobs.dto.js';
+import { ImportJobErrorsQueryDto } from './dto/import-jobs.dto.js';
 
 @Controller('books')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -63,10 +72,16 @@ export class BookImportController {
     });
   }
 
-  // @Get(':id')
-  // getImportJob(
-  //   @Param('id', ParseUUIDPipe) id: string,
-  // ): Promise<ImportJobResponseDto> {
-  //   return this.importJobsService.getImportJobById(id);
-  // }
+  @Get('import/:id') getImportJob(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImportJobResponseDto> {
+    return this.bookImportService.getImportJobById(id);
+  }
+
+  @Get('import/:id/errors') getImportJobErrors(
+    @Param('id') id: string,
+    @Query() query: ImportJobErrorsQueryDto,
+  ): Promise<ImportJobErrorDto[]> {
+    return this.bookImportService.getImportJobErrors(id, query);
+  }
 }
